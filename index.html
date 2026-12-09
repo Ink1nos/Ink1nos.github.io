@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Pakkanen — pakastimien NFC-inventaario</title>
+<style>
+  :root{
+    --bg: #0B1826;
+    --bg-panel: #102337;
+    --frost: #EAF4F6;
+    --frost-dim: #A9C2CC;
+    --ice: #7FD8E8;
+    --ice-dim: #4C8C99;
+    --steel: #274357;
+    --amber: #E8A23D;
+    --red: #E8636B;
+    --font-display: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+    --font-body: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+  }
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(circle at 20% -10%, rgba(127,216,232,0.10), transparent 45%),
+      radial-gradient(circle at 100% 0%, rgba(127,216,232,0.06), transparent 40%),
+      var(--bg);
+    color:var(--frost);
+    font-family:var(--font-body);
+    min-height:100vh;
+    padding-bottom:90px;
+  }
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.5) 0, transparent 100%),
+      radial-gradient(1px 1px at 80% 60%, rgba(255,255,255,0.35) 0, transparent 100%),
+      radial-gradient(1.5px 1.5px at 50% 80%, rgba(255,255,255,0.3) 0, transparent 100%),
+      radial-gradient(1px 1px at 30% 90%, rgba(255,255,255,0.4) 0, transparent 100%),
+      radial-gradient(1px 1px at 65% 15%, rgba(255,255,255,0.3) 0, transparent 100%);
+    pointer-events:none;
+    opacity:0.6;
+  }
+
+  header{ padding:24px 20px 14px; position:relative; }
+  .eyebrow{
+    font-family:var(--font-mono); font-size:11px; letter-spacing:0.18em;
+    text-transform:uppercase; color:var(--ice); margin:0 0 6px;
+  }
+  h1{ font-family:var(--font-display); font-weight:700; font-size:26px; margin:0; letter-spacing:-0.01em; }
+  .sub{ color:var(--frost-dim); font-size:13px; margin-top:6px; line-height:1.5; max-width:78%; }
+
+  .icon-btn{
+    position:absolute; top:22px; right:20px;
+    background:none; border:1px solid var(--steel); color:var(--frost-dim);
+    border-radius:8px; padding:6px 10px; font-family:var(--font-mono); font-size:11px; cursor:pointer;
+  }
+  .back-btn{
+    background:none; border:none; color:var(--ice); font-family:var(--font-mono);
+    font-size:12.5px; cursor:pointer; padding:0; margin-bottom:10px; display:flex; align-items:center; gap:4px;
+  }
+
+  .banner{
+    margin:14px 20px 0; padding:12px 14px; border-radius:10px;
+    background:rgba(232,162,61,0.10); border:1px solid rgba(232,162,61,0.35);
+    color:#F0C98A; font-size:12.5px; line-height:1.5; display:none;
+  }
+  .banner.show{display:block;}
+
+  main{padding:16px 20px;}
+
+  /* --- kotinäkymä: pakastinkortit --- */
+  .freezer-card{
+    background:linear-gradient(160deg, rgba(255,255,255,0.04), rgba(255,255,255,0));
+    border:1px solid var(--steel); border-radius:16px; padding:18px;
+    margin-bottom:12px; cursor:pointer; position:relative; overflow:hidden;
+  }
+  .freezer-card::after{
+    content:"❄"; position:absolute; right:14px; top:14px; font-size:22px; opacity:0.25; color:var(--ice);
+  }
+  .freezer-card .fname{ font-family:var(--font-display); font-weight:700; font-size:18px; margin:0 0 4px; }
+  .freezer-card .fmeta{ font-family:var(--font-mono); font-size:11.5px; color:var(--frost-dim); }
+
+  .empty{ text-align:center; padding:60px 20px; color:var(--frost-dim); }
+  .empty .crystal{ font-size:36px; margin-bottom:12px; opacity:0.6; }
+  .empty p{ font-size:13.5px; line-height:1.6; max-width:280px; margin:0 auto; }
+
+  /* --- tuotelistan kortit --- */
+  .filters{ display:flex; gap:6px; overflow-x:auto; margin-bottom:16px; -ms-overflow-style:none; scrollbar-width:none; }
+  .filters::-webkit-scrollbar{display:none;}
+  .chip{
+    flex:0 0 auto; font-family:var(--font-mono); font-size:11.5px; letter-spacing:0.03em;
+    padding:7px 12px; border-radius:20px; border:1px solid var(--steel);
+    color:var(--frost-dim); background:transparent; cursor:pointer; white-space:nowrap;
+  }
+  .chip.active{ border-color:var(--ice); color:var(--ice); background:rgba(127,216,232,0.08); }
+
+  .card{
+    background:linear-gradient(160deg, rgba(255,255,255,0.035), rgba(255,255,255,0));
+    border:1px solid var(--steel); border-radius:14px; padding:14px 16px;
+    margin-bottom:10px; display:flex; align-items:center; gap:12px; position:relative; overflow:hidden;
+  }
+  .card .info{flex:1; min-width:0; cursor:pointer;}
+  .card .name{ font-weight:600; font-size:15px; margin:0 0 3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .card .meta{ font-family:var(--font-mono); font-size:11.5px; color:var(--frost-dim); display:flex; gap:10px; flex-wrap:wrap; }
+  .card .meta.warn{color:var(--amber);}
+  .card .meta.late{color:var(--red);}
+  .qty-badge{
+    font-family:var(--font-mono); font-size:13px; color:var(--ice);
+    background:rgba(127,216,232,0.10); border:1px solid rgba(127,216,232,0.25);
+    border-radius:8px; padding:4px 9px; flex:0 0 auto; white-space:nowrap;
+  }
+  .card button.del{ background:none; border:none; color:var(--frost-dim); font-size:18px; cursor:pointer; padding:4px 6px; flex:0 0 auto; }
+  .card button.del:hover{color:var(--red);}
+
+  input[type=text], input[type=date], input[type=number]{
+    background:var(--bg-panel); border:1px solid var(--steel); color:var(--frost);
+    border-radius:9px; padding:11px 12px; font-family:var(--font-body); font-size:14px; width:100%; outline:none;
+  }
+  input::placeholder{color:var(--frost-dim);}
+  input:focus{border-color:var(--ice-dim);}
+  select{
+    background:var(--bg-panel); border:1px solid var(--steel); color:var(--frost);
+    border-radius:9px; padding:11px 12px; font-family:var(--font-body); font-size:14px; width:100%;
+  }
+
+  .fab-row{
+    position:fixed; left:0; right:0; bottom:0; padding:14px 20px calc(14px + env(safe-area-inset-bottom));
+    background:linear-gradient(0deg, var(--bg) 60%, transparent); display:flex; gap:10px;
+  }
+  .btn{
+    flex:1; font-family:var(--font-display); font-weight:700; font-size:14.5px;
+    border-radius:12px; padding:14px; border:none; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+  }
+  .btn-primary{ background:var(--ice); color:#08222A; }
+  .btn-secondary{ background:var(--bg-panel); color:var(--frost); border:1px solid var(--steel); flex:0 0 auto; width:56px; }
+  .btn:active{transform:scale(0.98);}
+
+  .pulse-ring{ width:9px;height:9px;border-radius:50%; background:#08222A; }
+  .btn-primary.scanning .pulse-ring{ animation:pulse 1.1s ease-out infinite; }
+  @keyframes pulse{ 0%{box-shadow:0 0 0 0 rgba(8,34,42,0.5);} 100%{box-shadow:0 0 0 14px rgba(8,34,42,0);} }
+
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(4,10,16,0.7);
+    display:none; align-items:flex-end; justify-content:center; z-index:20; backdrop-filter:blur(2px);
+  }
+  .modal-backdrop.show{display:flex;}
+  .modal{
+    background:var(--bg-panel); border:1px solid var(--steel); border-radius:18px 18px 0 0;
+    width:100%; max-width:480px; padding:22px 20px calc(22px + env(safe-area-inset-bottom));
+    max-height:88vh; overflow-y:auto;
+  }
+  .modal h2{ font-family:var(--font-display); font-size:19px; margin:0 0 4px; }
+  .modal .hint{ font-size:12px; color:var(--frost-dim); margin-bottom:18px; }
+  .field{margin-bottom:14px;}
+  .field label{
+    display:block; font-family:var(--font-mono); font-size:11px; letter-spacing:0.06em;
+    text-transform:uppercase; color:var(--frost-dim); margin-bottom:6px;
+  }
+  .row2{display:flex; gap:10px;}
+  .row2 .field{flex:1;}
+  .modal-actions{display:flex; gap:10px; margin-top:20px;}
+  .status-line{ font-family:var(--font-mono); font-size:12px; color:var(--ice); min-height:18px; margin-top:10px; }
+  .status-line.err{color:var(--red);}
+</style>
+</head>
+<body>
+
+<header id="headerWrap">
+  <button class="icon-btn" id="settingsBtn">⚙ Palvelin</button>
+  <p class="eyebrow">// pakkanen — nfc-inventaario</p>
+  <h1 id="pageTitle">Omat pakastimet</h1>
+  <p class="sub" id="pageSub">Napauta pakastimen tägiä avataksesi sen sisällön, tai valitse lista alta.</p>
+  <div class="banner" id="serverBanner"></div>
+  <div class="banner" id="nfcBanner"></div>
+</header>
+
+<main>
+  <div class="filters" id="filters" style="display:none;"></div>
+  <div id="listWrap"></div>
+</main>
+
+<div class="fab-row">
+  <button class="btn btn-primary" id="scanBtn"><span class="pulse-ring"></span> Skannaa tägi</button>
+  <button class="btn btn-secondary" id="addBtn" title="Lisää">+</button>
+</div>
+
+<!-- Pakastimen nimeämismodaali (uusi tägi) -->
+<div class="modal-backdrop" id="nameFreezerBackdrop">
+  <div class="modal">
+    <h2>Uusi pakastin</h2>
+    <p class="hint">Tämä tägi ei ole vielä käytössä. Anna pakastimelle nimi.</p>
+    <div class="field">
+      <label>Nimi</label>
+      <input type="text" id="freezerNameInput" placeholder="esim. Kellarin pakastin">
+    </div>
+    <div class="status-line" id="freezerNameStatus"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" style="width:auto; padding:14px 18px;" id="freezerNameCancelBtn">Peruuta</button>
+      <button class="btn btn-primary" id="freezerNameSaveBtn">Tallenna</button>
+    </div>
+  </div>
+</div>
+
+<!-- Tuotteen lisäys/muokkausmodaali -->
+<div class="modal-backdrop" id="itemBackdrop">
+  <div class="modal">
+    <h2 id="itemModalTitle">Uusi tuote</h2>
+    <p class="hint" id="itemModalHint">Jos samanniminen tuote samalla yksiköllä on jo pakastimessa, määrä kasvaa automaattisesti.</p>
+    <div class="field">
+      <label>Nimi</label>
+      <input type="text" id="fName" placeholder="esim. Jauheliha, mustikat, kantarelli…">
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>Määrä</label>
+        <input type="number" id="fAmount" placeholder="esim. 500" step="any">
+      </div>
+      <div class="field">
+        <label>Yksikkö</label>
+        <select id="fUnit">
+          <option value="g">g</option>
+          <option value="kg">kg</option>
+          <option value="kpl">kpl</option>
+          <option value="pussi">pussi</option>
+          <option value="rasia">rasia</option>
+          <option value="l">l</option>
+        </select>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>Kategoria</label>
+        <select id="fCategory">
+          <option>Liha</option>
+          <option>Kala</option>
+          <option>Marja</option>
+          <option>Sieni</option>
+          <option>Kasvis</option>
+          <option>Leipä</option>
+          <option>Valmisruoka</option>
+          <option>Muu</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Alakategoria</label>
+        <input type="text" id="fSubcategory" list="subcategorySuggestions" placeholder="esim. paahtopaisti">
+        <datalist id="subcategorySuggestions"></datalist>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>Pakastuspäivä</label>
+        <input type="date" id="fFrozen">
+      </div>
+      <div class="field">
+        <label>Käytä ennen</label>
+        <input type="date" id="fExpiry">
+      </div>
+    </div>
+    <div class="field">
+      <label>Muistiinpano</label>
+      <input type="text" id="fNote" placeholder="valinnainen">
+    </div>
+
+    <div class="status-line" id="itemModalStatus"></div>
+
+    <div class="modal-actions">
+      <button class="btn btn-secondary" style="width:auto; padding:14px 18px;" id="itemDeleteBtn">Poista</button>
+      <button class="btn btn-secondary" style="width:auto; padding:14px 18px;" id="itemCancelBtn">Peruuta</button>
+      <button class="btn btn-primary" id="itemSaveBtn">Tallenna</button>
+    </div>
+  </div>
+</div>
+
+<!-- Palvelinasetukset -->
+<div class="modal-backdrop" id="settingsBackdrop">
+  <div class="modal">
+    <h2>Palvelinasetukset</h2>
+    <p class="hint">Anna C++ backendisi HTTPS-osoite ja API-avain (jos olet asettanut sellaisen palvelimen käynnistyksessä).</p>
+    <div class="field">
+      <label>Backend URL</label>
+      <input type="text" id="serverUrlInput" placeholder="https://esim-osoite.trycloudflare.com">
+    </div>
+    <div class="field">
+      <label>API-avain (valinnainen)</label>
+      <input type="text" id="apiKeyInput" placeholder="jätä tyhjäksi jos ei käytössä">
+    </div>
+    <div class="status-line" id="settingsStatus"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" style="width:auto; padding:14px 18px;" id="settingsCancelBtn">Peruuta</button>
+      <button class="btn btn-primary" id="settingsSaveBtn">Tallenna ja testaa</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const SERVER_KEY = 'pakkanen_server_url';
+  const APIKEY_KEY = 'pakkanen_api_key';
+
+  // Sovelluksen tila
+  let view = 'home';           // 'home' | 'freezer'
+  let freezers = [];
+  let currentFreezer = null;   // { tagId, name }
+  let items = [];
+  let activeCategory = 'Kaikki';
+  let editingItemId = null;
+  let pendingTagId = null;     // uusi tägi joka odottaa nimeämistä
+
+  const CATEGORIES = ['Kaikki','Liha','Kala','Marja','Sieni','Kasvis','Leipä','Valmisruoka','Muu'];
+  const SUBCATEGORY_SUGGESTIONS = {
+    'Liha': ['Jauheliha','Paahtopaisti','Ulkopaisti','Sisäfilee','Entrecote','Possun kylki','Possun niska','Kana','Kalkkuna','Makkara','Poronliha'],
+    'Kala': ['Lohi','Siika','Kuha','Hauki','Silakka','Muikku'],
+    'Marja': ['Mustikka','Puolukka','Vadelma','Mansikka','Karpalo','Tyrni'],
+    'Sieni': ['Kantarelli','Suppilovahvero','Herkkutatti','Korvasieni','Rousku']
+  };
+  let activeSubcategory = 'Kaikki';
+  function updateSubcategorySuggestions(){
+    const cat = document.getElementById('fCategory').value;
+    const opts = SUBCATEGORY_SUGGESTIONS[cat] || [];
+    document.getElementById('subcategorySuggestions').innerHTML = opts.map(o=>'<option value="'+escapeHtml(o)+'">').join('');
+  }
+  document.getElementById('fCategory').addEventListener('change', updateSubcategorySuggestions);
+
+  // ---------- Asetukset ----------
+  function getServerUrl(){ return (localStorage.getItem(SERVER_KEY) || '').replace(/\/+$/,''); }
+  function setServerUrl(u){ localStorage.setItem(SERVER_KEY, u.replace(/\/+$/,'')); }
+  function getApiKey(){ return localStorage.getItem(APIKEY_KEY) || ''; }
+  function setApiKey(k){ localStorage.setItem(APIKEY_KEY, k); }
+
+  function showBanner(id, msg, isError){
+    const b = document.getElementById(id);
+    b.textContent = msg;
+    b.classList.add('show');
+    if(isError !== undefined){
+      b.style.background = isError ? 'rgba(232,99,107,0.10)' : 'rgba(127,216,232,0.08)';
+      b.style.borderColor = isError ? 'rgba(232,99,107,0.35)' : 'rgba(127,216,232,0.3)';
+      b.style.color = isError ? '#F0A0A5' : '#BFE8EF';
+    }
+    b.style.display = 'block';
+  }
+  function hideBanner(id){ document.getElementById(id).classList.remove('show'); document.getElementById(id).style.display='none'; }
+
+  // ---------- API ----------
+  async function api(path, options){
+    const base = getServerUrl();
+    if(!base) throw new Error('Palvelimen osoitetta ei ole asetettu. Paina ⚙ Palvelin.');
+    options = options || {};
+    options.headers = Object.assign({}, options.headers, getApiKey() ? { 'X-Api-Key': getApiKey() } : {});
+    const res = await fetch(base + path, options);
+    if(!res.ok){
+      let msg = 'Palvelinvirhe (' + res.status + ')';
+      try{ const j = await res.json(); if(j.error) msg = j.error; }catch(e){}
+      throw new Error(msg);
+    }
+    return res.status === 204 ? null : res.json();
+  }
+
+  async function fetchFreezers(){ return api('/api/freezers', { method:'GET' }); }
+  async function registerFreezer(tagId, name){
+    return api('/api/freezers', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({tagId, name}) });
+  }
+  async function fetchItems(tagId){ return api(`/api/freezers/${encodeURIComponent(tagId)}/items`, { method:'GET' }); }
+  async function addItem(tagId, record){
+    return api(`/api/freezers/${encodeURIComponent(tagId)}/items`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(record) });
+  }
+  async function updateItem(id, record){
+    return api(`/api/items/${id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(record) });
+  }
+  async function deleteItemApi(id){
+    return api(`/api/items/${id}`, { method:'DELETE' });
+  }
+
+  function escapeHtml(s){ const d=document.createElement('div'); d.textContent = s||''; return d.innerHTML; }
+  function fmtDate(d){ if(!d) return null; const p=d.split('-'); return p.length===3 ? `${p[2]}.${p[1]}.${p[0]}` : d; }
+  function daysUntil(d){
+    if(!d) return null;
+    const today = new Date(); today.setHours(0,0,0,0);
+    const target = new Date(d); target.setHours(0,0,0,0);
+    return Math.round((target-today)/86400000);
+  }
+  function fmtAmount(a){
+    if(a === null || a === undefined) return '';
+    return (Math.round(a*100)/100).toString().replace(/\.00$/,'');
+  }
+
+  // ---------- Näkymän vaihto ----------
+  function goHome(){
+    view = 'home'; currentFreezer = null; items = [];
+    document.getElementById('pageTitle').textContent = 'Omat pakastimet';
+    document.getElementById('pageSub').textContent = 'Napauta pakastimen tägiä avataksesi sen sisällön, tai valitse lista alta.';
+    document.getElementById('filters').style.display = 'none';
+    renderHome();
+  }
+  function openFreezerView(freezer){
+    view = 'freezer'; currentFreezer = freezer; activeCategory = 'Kaikki'; activeSubcategory = 'Kaikki';
+    document.getElementById('pageTitle').innerHTML =
+      `<button class="back-btn" id="backBtn">← Pakastimet</button>${escapeHtml(freezer.name)}`;
+    document.getElementById('pageSub').textContent = 'Pakastimen sisältö. Napauta tuotetta muokataksesi sitä.';
+    document.getElementById('filters').style.display = 'flex';
+    document.getElementById('listWrap').innerHTML = '<div class="empty"><p>Ladataan…</p></div>';
+    document.getElementById('backBtn').onclick = goHome;
+    renderFilters();
+    loadFreezerItems();
+  }
+
+  async function loadFreezerItems(){
+    try{
+      items = await fetchItems(currentFreezer.tagId);
+      hideBanner('serverBanner');
+    }catch(e){
+      items = [];
+      showBanner('serverBanner', 'Tuotteiden lataus epäonnistui: ' + e.message, true);
+    }
+    renderFilters();
+    renderItemList();
+  }
+
+  // ---------- Kotinäkymä ----------
+  async function loadFreezers(){
+    try{
+      freezers = await fetchFreezers();
+      hideBanner('serverBanner');
+    }catch(e){
+      freezers = [];
+      showBanner('serverBanner', 'Ei yhteyttä palvelimeen: ' + e.message, true);
+    }
+    renderHome();
+  }
+  function renderHome(){
+    const wrap = document.getElementById('listWrap');
+    if(!getServerUrl()){
+      wrap.innerHTML = `<div class="empty"><div class="crystal">❄</div><p>Aseta ensin palvelimen osoite ⚙-napista, jotta pakastimet voidaan ladata.</p></div>`;
+      return;
+    }
+    if(freezers.length === 0){
+      wrap.innerHTML = `<div class="empty"><div class="crystal">❄</div><p>Ei vielä rekisteröityjä pakastimia. Napauta "Skannaa tägi" ja anna pakastimelle nimi.</p></div>`;
+      return;
+    }
+    wrap.innerHTML = '';
+    freezers.forEach(f=>{
+      const card = document.createElement('div');
+      card.className = 'freezer-card';
+      card.innerHTML = `<p class="fname">${escapeHtml(f.name)}</p><p class="fmeta">${f.itemCount} tuotetta</p>`;
+      card.onclick = ()=> openFreezerView(f);
+      wrap.appendChild(card);
+    });
+  }
+
+  // ---------- Tuotelista ----------
+  function renderFilters(){
+    const wrap = document.getElementById('filters');
+    wrap.innerHTML = '';
+    CATEGORIES.forEach(cat=>{
+      const b = document.createElement('button');
+      b.className = 'chip' + (cat===activeCategory ? ' active':'');
+      b.textContent = cat;
+      b.onclick = ()=>{ activeCategory = cat; activeSubcategory = 'Kaikki'; renderFilters(); renderItemList(); };
+      wrap.appendChild(b);
+    });
+    // Alakategoriasuodatin valitun kategorian sisällä
+    if(activeCategory !== 'Kaikki'){
+      const subs = [...new Set(items.filter(i=>i.category===activeCategory && i.subcategory).map(i=>i.subcategory))].sort();
+      if(subs.length){
+        ['Kaikki', ...subs].forEach(sub=>{
+          const b = document.createElement('button');
+          b.className = 'chip' + (sub===activeSubcategory ? ' active':'');
+          b.style.borderStyle = 'dashed';
+          b.textContent = sub;
+          b.onclick = ()=>{ activeSubcategory = sub; renderFilters(); renderItemList(); };
+          wrap.appendChild(b);
+        });
+      }
+    }
+  }
+  function renderItemList(){
+    const wrap = document.getElementById('listWrap');
+    let filtered = items.filter(it => (activeCategory==='Kaikki' || it.category===activeCategory) && (activeSubcategory==='Kaikki' || it.subcategory===activeSubcategory));
+    filtered.sort((a,b)=> (a.expiry||'9999').localeCompare(b.expiry||'9999'));
+
+    if(filtered.length===0){
+      wrap.innerHTML = `<div class="empty"><div class="crystal">❄</div><p>${items.length===0 ? 'Tämä pakastin on vielä tyhjä. Napauta “+” lisätäksesi tuotteen.' : 'Ei osumia valitussa kategoriassa.'}</p></div>`;
+      return;
+    }
+    wrap.innerHTML = '';
+    filtered.forEach(it=>{
+      const card = document.createElement('div');
+      card.className = 'card';
+      let metaCls = 'meta'; let expiryTxt = '';
+      if(it.expiry){
+        const d = daysUntil(it.expiry);
+        if(d < 0){ metaCls += ' late'; expiryTxt = `myöhässä ${Math.abs(d)} pv`; }
+        else if(d <= 7){ metaCls += ' warn'; expiryTxt = `${d} pv jäljellä`; }
+        else { expiryTxt = `käytä ${fmtDate(it.expiry)}`; }
+      }
+      card.innerHTML = `
+        <div class="info">
+          <p class="name">${escapeHtml(it.name)}${it.subcategory ? ' · ' + escapeHtml(it.subcategory) : ''}</p>
+          <div class="${metaCls}">
+            <span>${escapeHtml(it.category||'')}</span>
+            ${it.frozen ? `<span>pakastettu ${fmtDate(it.frozen)}</span>` : ''}
+            ${expiryTxt ? `<span>${expiryTxt}</span>` : ''}
+          </div>
+        </div>
+        <div class="qty-badge">${fmtAmount(it.amount)} ${escapeHtml(it.unit||'')}</div>
+      `;
+      card.querySelector('.info').onclick = ()=> openItemModal(it);
+      wrap.appendChild(card);
+    });
+  }
+
+  // ---------- Pakastimen nimeämismodaali ----------
+  const nameBackdrop = document.getElementById('nameFreezerBackdrop');
+  function openNameFreezerModal(tagId){
+    pendingTagId = tagId;
+    document.getElementById('freezerNameInput').value = '';
+    document.getElementById('freezerNameStatus').textContent = '';
+    document.getElementById('freezerNameStatus').className = 'status-line';
+    nameBackdrop.classList.add('show');
+  }
+  document.getElementById('freezerNameCancelBtn').onclick = ()=> nameBackdrop.classList.remove('show');
+  document.getElementById('freezerNameSaveBtn').onclick = async ()=>{
+    const name = document.getElementById('freezerNameInput').value.trim();
+    const status = document.getElementById('freezerNameStatus');
+    if(!name){ status.textContent = 'Anna nimi.'; status.className = 'status-line err'; return; }
+    status.textContent = 'Tallennetaan…'; status.className = 'status-line';
+    try{
+      await registerFreezer(pendingTagId, name);
+      nameBackdrop.classList.remove('show');
+      await loadFreezers();
+      openFreezerView({ tagId: pendingTagId, name });
+    }catch(e){
+      status.textContent = 'Epäonnistui: ' + e.message; status.className = 'status-line err';
+    }
+  };
+
+  // ---------- Tuotemodaali ----------
+  const itemBackdrop = document.getElementById('itemBackdrop');
+  function openItemModal(existing){
+    editingItemId = existing ? existing.id : null;
+    document.getElementById('itemModalTitle').textContent = existing ? 'Muokkaa tuotetta' : 'Uusi tuote';
+    document.getElementById('itemModalHint').textContent = existing
+      ? 'Voit muokata määrää suoraan (esim. kun otat osan pois pakastimesta).'
+      : 'Jos samanniminen tuote samalla yksiköllä on jo pakastimessa, määrä kasvaa automaattisesti.';
+    document.getElementById('fName').value = existing?.name || '';
+    document.getElementById('fAmount').value = existing?.amount ?? '';
+    document.getElementById('fUnit').value = existing?.unit || 'g';
+    document.getElementById('fCategory').value = existing?.category || 'Liha';
+    updateSubcategorySuggestions();
+    document.getElementById('fSubcategory').value = existing?.subcategory || '';
+    document.getElementById('fFrozen').value = existing?.frozen || new Date().toISOString().slice(0,10);
+    document.getElementById('fExpiry').value = existing?.expiry || '';
+    document.getElementById('fNote').value = existing?.note || '';
+    document.getElementById('itemModalStatus').textContent = '';
+    document.getElementById('itemModalStatus').className = 'status-line';
+    document.getElementById('itemDeleteBtn').style.display = existing ? 'block' : 'none';
+    itemBackdrop.classList.add('show');
+  }
+  document.getElementById('itemCancelBtn').onclick = ()=> itemBackdrop.classList.remove('show');
+  document.getElementById('addBtn').onclick = ()=>{
+    if(view !== 'freezer'){
+      showBanner('nfcBanner', 'Avaa ensin pakastin (skannaa tägi tai valitse listalta) ennen tuotteen lisäämistä.', true);
+      return;
+    }
+    openItemModal(null);
+  };
+
+  document.getElementById('itemDeleteBtn').onclick = async ()=>{
+    if(!editingItemId) return;
+    if(!confirm('Poistetaanko tuote?')) return;
+    const status = document.getElementById('itemModalStatus');
+    try{
+      await deleteItemApi(editingItemId);
+      itemBackdrop.classList.remove('show');
+      await loadFreezerItems();
+    }catch(e){
+      status.textContent = 'Poisto epäonnistui: ' + e.message; status.className = 'status-line err';
+    }
+  };
+
+  document.getElementById('itemSaveBtn').onclick = async ()=>{
+    const status = document.getElementById('itemModalStatus');
+    const name = document.getElementById('fName').value.trim();
+    const amount = parseFloat(document.getElementById('fAmount').value);
+    if(!name){ status.textContent = 'Anna tuotteelle nimi.'; status.className = 'status-line err'; return; }
+    if(isNaN(amount) || amount < 0){ status.textContent = 'Anna kelvollinen määrä.'; status.className = 'status-line err'; return; }
+
+    const record = {
+      name,
+      amount,
+      unit: document.getElementById('fUnit').value,
+      category: document.getElementById('fCategory').value,
+      subcategory: document.getElementById('fSubcategory').value.trim(),
+      frozen: document.getElementById('fFrozen').value,
+      expiry: document.getElementById('fExpiry').value,
+      note: document.getElementById('fNote').value.trim()
+    };
+
+    status.textContent = 'Tallennetaan…'; status.className = 'status-line';
+    try{
+      if(editingItemId){
+        await updateItem(editingItemId, record);
+      } else {
+        const result = await addItem(currentFreezer.tagId, record);
+        if(result.merged){
+          status.textContent = `Määrä kasvatettu arvoon ${fmtAmount(result.item.amount)} ${result.item.unit} ✓`;
+        }
+      }
+      await loadFreezerItems();
+      setTimeout(()=> itemBackdrop.classList.remove('show'), editingItemId ? 0 : 600);
+    }catch(e){
+      status.textContent = 'Tallennus epäonnistui: ' + e.message; status.className = 'status-line err';
+    }
+  };
+
+  // ---------- Palvelinasetukset ----------
+  const settingsBackdrop = document.getElementById('settingsBackdrop');
+  document.getElementById('settingsBtn').onclick = ()=>{
+    document.getElementById('serverUrlInput').value = getServerUrl();
+    document.getElementById('apiKeyInput').value = getApiKey();
+    document.getElementById('settingsStatus').textContent = '';
+    document.getElementById('settingsStatus').className = 'status-line';
+    settingsBackdrop.classList.add('show');
+  };
+  document.getElementById('settingsCancelBtn').onclick = ()=> settingsBackdrop.classList.remove('show');
+  document.getElementById('settingsSaveBtn').onclick = async ()=>{
+    const url = document.getElementById('serverUrlInput').value.trim();
+    const key = document.getElementById('apiKeyInput').value.trim();
+    const status = document.getElementById('settingsStatus');
+    if(!url){ status.textContent = 'Anna osoite.'; status.className='status-line err'; return; }
+    status.textContent = 'Testataan yhteyttä…'; status.className = 'status-line';
+    try{
+      const res = await fetch(url.replace(/\/+$/,'') + '/api/health');
+      if(!res.ok) throw new Error('Palvelin vastasi virheellä ' + res.status);
+      setServerUrl(url); setApiKey(key);
+      status.textContent = 'Yhteys toimii ✓';
+      goHome();
+      await loadFreezers();
+      setTimeout(()=> settingsBackdrop.classList.remove('show'), 600);
+    }catch(e){
+      status.textContent = 'Yhteys epäonnistui: ' + e.message; status.className = 'status-line err';
+    }
+  };
+
+  // ---------- NFC-skannaus ----------
+  const scanBtn = document.getElementById('scanBtn');
+  async function startScan(){
+    if(!('NDEFReader' in window)){
+      showBanner('nfcBanner', 'Tämä selain ei tue NFC:tä. Avaa sivu Chromella Androidilla HTTPS-osoitteesta.', true);
+      return;
+    }
+    try{
+      const reader = new NDEFReader();
+      await reader.scan();
+      scanBtn.classList.add('scanning');
+      scanBtn.lastChild.textContent = ' Odotetaan tägiä…';
+
+      reader.onreading = async (event)=>{
+        scanBtn.classList.remove('scanning');
+        scanBtn.lastChild.textContent = ' Skannaa tägi';
+
+        let tagId = event.serialNumber;
+        if(!tagId){
+          for(const record of event.message.records){
+            if(record.recordType === 'text'){
+              try{ tagId = new TextDecoder(record.encoding || 'utf-8').decode(record.data); }catch(e){}
+            }
+          }
+        }
+        if(!tagId){ tagId = 'tag_' + Date.now(); }
+
+        const known = freezers.find(f=>f.tagId===tagId);
+        if(known){
+          openFreezerView(known);
+        } else {
+          openNameFreezerModal(tagId);
+        }
+      };
+      reader.onreadingerror = ()=>{
+        showBanner('nfcBanner', 'Tägiä ei voitu lukea. Kokeile uudelleen ja pidä puhelin liikkumatta tägin päällä.', true);
+      };
+    }catch(err){
+      showBanner('nfcBanner', 'NFC-lukua ei voitu käynnistää: ' + err.message, true);
+    }
+  }
+  scanBtn.addEventListener('click', startScan);
+
+  // ---------- Init ----------
+  (async ()=>{
+    if(!('NDEFReader' in window)){
+      showBanner('nfcBanner', 'Huom: Web NFC vaatii Chromen Androidilla ja HTTPS-osoitteen.', false);
+    }
+    if(getServerUrl()){
+      await loadFreezers();
+    } else {
+      renderHome();
+    }
+  })();
+})();
+</script>
+
+</body>
+</html>
